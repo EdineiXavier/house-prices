@@ -17,20 +17,14 @@ def prever_precos(caminho_arquivo_teste):
         np.array: Predições de preços em dólares, na mesma ordem das linhas do CSV.
     """
 
-    # ── 1. Leitura dos dados ──────────────────────────────────────────────────
     df_teste = pd.read_csv(caminho_arquivo_teste)
 
-    # Remove a coluna Id — não é feature
     if 'Id' in df_teste.columns:
         df_teste = df_teste.drop(columns=['Id'])
 
-    # Remove SalePrice se existir (não deve estar no teste, mas por segurança)
     if 'SalePrice' in df_teste.columns:
         df_teste = df_teste.drop(columns=['SalePrice'])
 
-    # ── 2. Carregamento do modelo ─────────────────────────────────────────────
-    # O modelo salvo já contém o pré-processador completo (Pipeline do Scikit-Learn)
-    # Nenhum tratamento manual é necessário aqui
     caminho_modelo = os.path.join(os.path.dirname(__file__), 'modelo.pkl')
     if not os.path.exists(caminho_modelo):
         raise FileNotFoundError(
@@ -39,21 +33,17 @@ def prever_precos(caminho_arquivo_teste):
 
     modelo = joblib.load(caminho_modelo)
 
-    # ── 3. Predição ───────────────────────────────────────────────────────────
-    # O modelo foi treinado com log1p(SalePrice), então as predições estão em log
     pred_log = modelo.predict(df_teste)
 
-    # ── 4. Conversão obrigatória de volta para dólares ────────────────────────
-    # ⚠️ CRÍTICO: sem o expm1 aqui o RMSLE seria gigantesco na avaliação
+
     predicoes_finais = np.expm1(pred_log)
 
-    # Garante que não há valores negativos (requisito do RMSLE)
+
     predicoes_finais = np.clip(predicoes_finais, a_min=0, a_max=None)
 
     return predicoes_finais
 
 
-# ── Bloco de teste local ──────────────────────────────────────────────────────
 if __name__ == "__main__":
     arquivo_teste = 'teste_publico.csv'
 
@@ -75,7 +65,6 @@ if __name__ == "__main__":
             print("-" * 40)
             print(f"Faixa: ${resultados.min():,.0f} — ${resultados.max():,.0f}")
 
-            # Calcula RMSLE se o arquivo tiver SalePrice (ex: usar treino.csv para testar)
             df_val = pd.read_csv(arquivo_teste)
             if 'SalePrice' in df_val.columns:
                 rmsle = np.sqrt(mean_squared_log_error(df_val['SalePrice'], resultados))
